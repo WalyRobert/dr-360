@@ -1,5 +1,5 @@
 
-import React, { useRef, useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { 
   Play, Pause, Square, Volume2, VolumeX, Repeat,
   Smartphone, FileVideo, Glasses,
@@ -28,7 +28,7 @@ interface ControlsProps {
   onZoom: (dir: 'in' | 'out') => void;
   onBack: () => void;
   onDownload: () => void;
-  onFileChange: (file: File) => void;
+  onOpenVideo: () => void;
   onQualityChange: (q: QualitySettings) => void;
   onPoleCapsToggle: () => void;
   onPoleCapDiameterChange: (diameter: number) => void;
@@ -55,13 +55,12 @@ const Controls: React.FC<ControlsProps> = ({
   onZoom,
   onBack,
   onDownload,
-  onFileChange,
+  onOpenVideo,
   onQualityChange,
   onPoleCapsToggle,
   onPoleCapDiameterChange,
   onToggleFullscreen
 }) => {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [activeTab, setActiveTab] = useState<'adjust' | 'quality' | 'poles'>('quality');
 
@@ -101,8 +100,7 @@ const Controls: React.FC<ControlsProps> = ({
         
         <div className="flex space-x-2">
             <button onClick={() => setShowSettings(!showSettings)} className="p-2 rounded-none border border-dr-gold/30 bg-transparent text-dr-gold hover:border-dr-gold hover:shadow-[0_0_15px_rgba(212,175,55,0.3)] transition-all"><Settings size={16} /></button>
-            <button onClick={() => fileInputRef.current?.click()} className="p-2 rounded-none border border-dr-gold/30 bg-transparent text-dr-gold hover:border-dr-gold hover:shadow-[0_0_15px_rgba(212,175,55,0.3)] transition-all"><Folder size={16} /></button>
-            <input type="file" ref={fileInputRef} onChange={(e) => e.target.files?.[0] && onFileChange(e.target.files[0])} accept="video/*" className="hidden" />
+            <button onClick={onOpenVideo} className="p-2 rounded-none border border-dr-gold/30 bg-transparent text-dr-gold hover:border-dr-gold hover:shadow-[0_0_15px_rgba(212,175,55,0.3)] transition-all"><Folder size={16} /></button>
             <button onClick={onDownload} className="p-2 rounded-none border border-dr-gold/30 bg-transparent text-dr-gold hover:border-dr-gold hover:shadow-[0_0_15px_rgba(212,175,55,0.3)] transition-all"><Download size={16} /></button>
         </div>
       </div>
@@ -158,7 +156,7 @@ const Controls: React.FC<ControlsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={onOpenVideo}
                   className="h-9 w-9 text-dr-gold/80 hover:text-dr-gold hover:scale-110 transition-transform bg-transparent flex items-center justify-center"
                   title="Abrir outro vídeo"
                   aria-label="Abrir outro vídeo"

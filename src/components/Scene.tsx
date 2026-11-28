@@ -12,6 +12,8 @@ interface SceneProps {
   poleCapsEnabled: boolean;
   poleCapDiameter: number;
   quality: QualitySettings;
+  onViewModeChange: (mode: ViewMode) => void;
+  onOpenVideo: () => void;
   onXrActiveChange: (active: boolean) => void;
   onXrSessionChange: (session: XRSession | null) => void;
   onXrSessionStarterReady: (starter: (() => Promise<void>) | null) => void;
@@ -79,6 +81,8 @@ const Scene: React.FC<SceneProps> = ({
   poleCapsEnabled,
   poleCapDiameter,
   quality,
+  onViewModeChange,
+  onOpenVideo,
   onXrActiveChange,
   onXrSessionChange,
   onXrSessionStarterReady
@@ -87,7 +91,11 @@ const Scene: React.FC<SceneProps> = ({
   const [xrActive, setXrActive] = useState(false);
   const materialRef = useRef<any>(null);
   const textureRef = useRef<THREE.VideoTexture | null>(null);
-  const xrExitPanelRef = useRef<THREE.Mesh | null>(null);
+  const xrControlsPanelRef = useRef<THREE.Mesh | null>(null);
+  const onViewModeChangeRef = useRef(onViewModeChange);
+  const onOpenVideoRef = useRef(onOpenVideo);
+  onViewModeChangeRef.current = onViewModeChange;
+  onOpenVideoRef.current = onOpenVideo;
 
   useEffect(() => {
     gl.xr.enabled = true;
@@ -107,7 +115,10 @@ const Scene: React.FC<SceneProps> = ({
     gl.xr.addEventListener('sessionstart', handleSessionStart);
     gl.xr.addEventListener('sessionend', handleSessionEnd);
 
-    let xrExitTexture: THREE.CanvasTexture | null = null;
+    let xrControlsTexture: THREE.CanvasTexture | null = null;
+    let xrControlsMaterial: THREE.MeshBasicMaterial | null = null;
+    let xrControlsHideTimer: ReturnType<typeof setTimeout> | null = null;
+    let xrControlsVisible = false;
     const xrControllerCleanups: Array<() => void> = [];
     const xr = (navigator as Navigator & { xr?: XRSystem }).xr;
 
@@ -131,51 +142,93 @@ const Scene: React.FC<SceneProps> = ({
     }
 
     const removeXrExitControl = () => {
+      if (xrControlsHideTimer) clearTimeout(xrControlsHideTimer);
       for (const cleanup of xrControllerCleanups.splice(0)) cleanup();
-      const panel = xrExitPanelRef.current;
+      const panel = xrControlsPanelRef.current;
       if (!panel) return;
       scene.remove(panel);
       panel.geometry.dispose();
       (panel.material as THREE.Material).dispose();
-      xrExitPanelRef.current = null;
-      xrExitTexture?.dispose();
-      xrExitTexture = null;
+      xrControlsPanelRef.current = null;
+      xrControlsTexture?.dispose();
+      xrControlsTexture = null;
+      xrControlsMaterial = null;
     };
 
     const createXrExitControl = () => {
-      if (xrExitPanelRef.current) return;
+      if (xrControlsPanelRef.current) return;
 
       const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 128;
+      canvas.width = 1280;
+      canvas.height = 220;
       const context = canvas.getContext('2d');
       if (!context) return;
-      context.fillStyle = 'rgba(8, 8, 8, 0.94)';
+      context.fillStyle = 'rgba(8, 8, 8, 0.68)';
       context.strokeStyle = '#d4af37';
-      context.lineWidth = 5;
+      context.lineWidth = 4;
       context.beginPath();
-      context.roundRect(4, 4, 504, 120, 24);
+      context.roundRect(8, 8, 1264, 204, 28);
       context.fill();
       context.stroke();
-      context.fillStyle = '#f0d780';
-      context.font = 'bold 38px sans-serif';
-      context.textAlign = 'center';
-      context.textBaseline = 'middle';
-      context.fillText('SAIR DA IMERSÃO', 256, 66);
 
-      xrExitTexture = new THREE.CanvasTexture(canvas);
-      xrExitTexture.colorSpace = THREE.SRGBColorSpace;
+      const controls = [
+        { id: 'play', label: '▶ / Ⅱ', width: 170 },
+        { id: 'stop', label: 'STOP', width: 130 },
+        { id: '360', label: '360°', width: 125 },
+        { id: '180', label: '180°', width: 125 },
+        { id: '120', label: '120°', width: 125 },
+        { id: 'open', label: 'TROCAR VÍDEO', width: 220 },
+        { id: 'exit', label: 'SAIR VR', width: 150 },
+      ];
+      const gap = 12;
+      const totalWidth = controls.reduce((total, control) => total + control.width, 0) + gap * (controls.length - 1);
+      let x = (canvas.width - totalWidth) / 2;
+      const buttonRegions = controls.map((control) => {
+        const region = { ...control, x, y: 52, height: 116 };
+        context.fillStyle = 'rgba(24, 24, 24, 0.82)';
+        context.strokeStyle = 'rgba(212, 175, 55, 0.82)';
+        context.lineWidth = 3;
+        context.beginPath();
+        context.roundRect(region.x, region.y, region.width, region.height, 18);
+        context.fill();
+        context.stroke();
+        context.fillStyle = '#f0d780';
+        context.font = control.id === 'play' ? 'bold 32px sans-serif' : 'bold 25px sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(control.label, region.x + region.width / 2, region.y + region.height / 2);
+        x += control.width + gap;
+        return region;
+      });
+
+      xrControlsTexture = new THREE.CanvasTexture(canvas);
+      xrControlsTexture.colorSpace = THREE.SRGBColorSpace;
       const material = new THREE.MeshBasicMaterial({
-        map: xrExitTexture,
+        map: xrControlsTexture,
         transparent: true,
+        opacity: 0,
+        depthWrite: false,
         side: THREE.DoubleSide,
         depthTest: false,
       });
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 0.21), material);
-      panel.name = 'dr360-xr-exit-control';
+      xrControlsMaterial = material;
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 0.37), material);
+      panel.name = 'dr360-xr-controls-panel';
       panel.renderOrder = 999;
-      xrExitPanelRef.current = panel;
+      xrControlsPanelRef.current = panel;
       scene.add(panel);
+
+      const showControls = () => {
+        xrControlsVisible = true;
+        material.opacity = 0.96;
+        if (xrControlsHideTimer) clearTimeout(xrControlsHideTimer);
+        xrControlsHideTimer = setTimeout(() => {
+          xrControlsVisible = false;
+          material.opacity = 0;
+        }, 5000);
+      };
+
+      showControls();
 
       for (let index = 0; index < 2; index += 1) {
         const controller = gl.xr.getController(index);
@@ -195,10 +248,45 @@ const Scene: React.FC<SceneProps> = ({
           const rotation = controller.getWorldQuaternion(new THREE.Quaternion());
           const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(rotation).normalize();
           const raycaster = new THREE.Raycaster(origin, direction, 0, 5);
-          if (xrExitPanelRef.current && raycaster.intersectObject(xrExitPanelRef.current).length > 0) {
-            void gl.xr.getSession()?.end().catch((error: unknown) => {
-              console.warn('Não foi possível encerrar a sessão VR pelo controle:', error);
-            });
+          const panel = xrControlsPanelRef.current;
+          if (!panel) return;
+          const intersection = raycaster.intersectObject(panel)[0];
+          if (!intersection?.uv) {
+            if (!xrControlsVisible) showControls();
+            return;
+          }
+
+          if (!xrControlsVisible) {
+            showControls();
+            return;
+          }
+
+          showControls();
+          const canvasX = intersection.uv.x * canvas.width;
+          const canvasY = (1 - intersection.uv.y) * canvas.height;
+          const selectedControl = buttonRegions.find((control) =>
+            canvasX >= control.x && canvasX <= control.x + control.width &&
+            canvasY >= control.y && canvasY <= control.y + control.height
+          );
+          if (!selectedControl) return;
+
+          if (selectedControl.id === 'play' && videoElement) {
+            if (videoElement.paused) void videoElement.play().catch((error: unknown) => console.warn('Não foi possível reproduzir o vídeo:', error));
+            else videoElement.pause();
+          } else if (selectedControl.id === 'stop' && videoElement) {
+            videoElement.pause();
+            if (videoElement.readyState >= HTMLMediaElement.HAVE_METADATA) videoElement.currentTime = 0;
+          } else if (selectedControl.id === '360') {
+            onViewModeChangeRef.current(ViewMode.Mode360);
+          } else if (selectedControl.id === '180') {
+            onViewModeChangeRef.current(ViewMode.Mode180);
+          } else if (selectedControl.id === '120') {
+            onViewModeChangeRef.current(ViewMode.Mode120);
+          } else if (selectedControl.id === 'open') {
+            void gl.xr.getSession()?.end().catch((error: unknown) => console.warn('Não foi possível sair antes de trocar o vídeo:', error));
+            onOpenVideoRef.current();
+          } else if (selectedControl.id === 'exit') {
+            void gl.xr.getSession()?.end().catch((error: unknown) => console.warn('Não foi possível encerrar a sessão VR pelo controle:', error));
           }
         };
 
@@ -219,7 +307,7 @@ const Scene: React.FC<SceneProps> = ({
       gl.xr.removeEventListener('sessionend', handleSessionEnd);
       removeXrExitControl();
     };
-  }, [gl, scene, onXrActiveChange, onXrSessionChange, onXrSessionStarterReady]);
+  }, [gl, scene, videoElement, onXrActiveChange, onXrSessionChange, onXrSessionStarterReady]);
 
   useEffect(() => {
     if (camera instanceof THREE.PerspectiveCamera) {
@@ -272,17 +360,17 @@ const Scene: React.FC<SceneProps> = ({
       textureRef.current.needsUpdate = true;
     }
 
-    if (xrActive && xrExitPanelRef.current) {
+    if (xrActive && xrControlsPanelRef.current) {
       const viewerCamera = gl.xr.getCamera();
       const viewerPosition = viewerCamera.getWorldPosition(new THREE.Vector3());
       const viewerRotation = viewerCamera.getWorldQuaternion(new THREE.Quaternion());
       const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(viewerRotation);
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(viewerRotation);
-      xrExitPanelRef.current.position
+      xrControlsPanelRef.current.position
         .copy(viewerPosition)
-        .addScaledVector(forward, 1.35)
-        .addScaledVector(up, 0.34);
-      xrExitPanelRef.current.quaternion.copy(viewerRotation);
+        .addScaledVector(forward, 1.5)
+        .addScaledVector(up, 0.12);
+      xrControlsPanelRef.current.quaternion.copy(viewerRotation);
     }
 
     if (!xrActive && camera instanceof THREE.PerspectiveCamera) {

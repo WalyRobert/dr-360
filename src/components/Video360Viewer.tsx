@@ -15,6 +15,7 @@ interface VideoPlayerProps {
 
 const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, fileName, onBack, onFileChange }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const xrSessionRef = useRef<XRSession | null>(null);
@@ -63,6 +64,10 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, fileName, onBack, onFile
 
   const handleXrSessionStarterReady = useCallback((starter: (() => Promise<void>) | null) => {
     xrSessionStarterRef.current = starter;
+  }, []);
+
+  const openVideoPicker = useCallback(() => {
+    fileInputRef.current?.click();
   }, []);
 
   const exitImmersive = useCallback(() => {
@@ -416,6 +421,18 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, fileName, onBack, onFile
         loop={videoState.isLooping}
         crossOrigin="anonymous"
       />
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/*"
+        aria-label="Escolher outro vídeo"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          if (file) onFileChange(file);
+          event.currentTarget.value = '';
+        }}
+      />
       
       <div className={`relative transition-all duration-700 ease-in-out bg-[#000] overflow-hidden ${settings.isVR || isFullscreen ? 'w-full h-full rounded-none border-none' : 'w-[98%] h-[90%] rounded-none gold-border-gradient shadow-[0_0_60px_rgba(212,175,55,0.2)]'}`}>
         {!loadError ? (
@@ -439,6 +456,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, fileName, onBack, onFile
               poleCapsEnabled={settings.poleCapsEnabled}
               poleCapDiameter={settings.poleCapDiameter}
               quality={qualitySettings} 
+              onViewModeChange={changeViewMode}
+              onOpenVideo={openVideoPicker}
               onXrActiveChange={handleXrActiveChange}
               onXrSessionChange={handleXrSessionChange}
               onXrSessionStarterReady={handleXrSessionStarterReady}
@@ -494,7 +513,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, fileName, onBack, onFile
         onZoom={handleZoom}
         onBack={handleBack}
         onDownload={handleDownload}
-        onFileChange={onFileChange}
+        onOpenVideo={openVideoPicker}
         onQualityChange={(q) => { setQualitySettings(q); handleMouseMove(); }}
         onPoleCapsToggle={() => { setSettings(s => ({ ...s, poleCapsEnabled: !s.poleCapsEnabled })); handleMouseMove(); }}
         onPoleCapDiameterChange={(diameter) => { setSettings(s => ({ ...s, poleCapDiameter: diameter })); handleMouseMove(); }}
