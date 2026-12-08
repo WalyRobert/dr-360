@@ -75,3 +75,7 @@ npm run preview
 
 
 ## Limitações e próximos passos
+
+- Consolidar a documentação do antigo repositório `dr360-app` neste projeto (o `dr360-app` não tinha código, só documentação, e foi descontinuado).
+- Demonstração associada ao antigo `dr360-app`: https://dr360graus.com.br (disponibilidade a verificar).
+- Marca associada ao projeto: Dodge Recian.
