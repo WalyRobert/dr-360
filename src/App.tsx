@@ -32,16 +32,16 @@ const App: React.FC = () => {
   };
 
   return (
-    <div className="w-full h-screen bg-dr-black text-dr-offwhite overflow-hidden">
+    <div className={videoSrc ? 'w-full h-screen bg-dr-black text-dr-offwhite overflow-hidden' : 'w-full min-h-screen bg-dr-black text-dr-offwhite overflow-y-auto'}>
       {!videoSrc ? (
-        <LandingPage 
-          onUpload={handleVideoUpload} 
+        <LandingPage
+          onUpload={handleVideoUpload}
           onUrlSubmit={handleUrlSubmit}
         />
       ) : (
-        <VideoPlayer 
-          src={videoSrc} 
-          fileName={videoName} 
+        <VideoPlayer
+          src={videoSrc}
+          fileName={videoName}
           onBack={handleBackToHome}
           onFileChange={handleVideoUpload}
         />
