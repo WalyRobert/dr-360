@@ -49,6 +49,7 @@ const features = [
   { icon: <Move3d size={20} />, title: 'Vídeo em esfera 3D', text: 'Renderização panorâmica com Three.js, navegação por mouse, toque e sensores do aparelho.' },
   { icon: <Film size={20} />, title: 'MP4, WebM e URL', text: 'Abra um arquivo local ou um vídeo por link, sem precisar enviar nada para um servidor.' },
   { icon: <ShieldCheck size={20} />, title: 'Privado por padrão', text: 'O vídeo fica só no seu navegador. Nada é enviado ou armazenado em servidor.' },
+  { icon: <Glasses size={20} />, title: 'Óculos VR', text: 'Use com seu óculos VR, como o Meta Quest, para uma imersão completa dentro da cena.', },
 ];
 
 const LandingPage: React.FC<LandingPageProps> = ({ onUpload, onUrlSubmit }) => {
@@ -89,6 +90,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onUpload, onUrlSubmit }) => {
             Ideal para rever viagens, passeios e gravações imersivas, ou para testar
             seus próprios vídeos 360° antes de publicar.
           </p>
+        <p className="mt-3 max-w-xl text-center text-dr-gold text-sm leading-relaxed">
+          Dica: vídeos em primeira pessoa funcionam melhor — é como estar dentro da cena.
+        </p>
         </div>
 
         <div className="relative flex flex-col items-center justify-center w-full max-w-lg">
